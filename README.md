@@ -2,6 +2,7 @@
 ## Status: WIP
 ## Structure
 
+```
 llm_dev_env/
 ├── main.py              
 ├── config.py            
@@ -19,3 +20,4 @@ llm_dev_env/
 │   └── (LLM's experiments)
 └── logs/                
     └── activity.log
+```
