@@ -1,0 +1,9 @@
+__pycache__/
+test_files/
+.history/
+logs/*.log
+!logs/.gitkeep
+runtime/*.txt
+!runtime/.gitkeep
+workspace/*
+!workspace/.gitkeep
