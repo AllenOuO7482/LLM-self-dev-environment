@@ -3,19 +3,18 @@ from pathlib import Path
 import logging
 import importlib
 import inspect
+import keyboard
+import threading
+import time
+from contextlib import redirect_stdout, redirect_stderr
 
 from config import *
-from tools import *
-# from agent.parser import parse
-# from tools.args import FunctionArgs
 
-# class ResponseFormat(BaseModel):
-#     content: str = Field(description="The response message to the user.")
-#     command: Optional[str] = Field(description="The command to execute (e.g. 'run_code'). Return None if no command is needed.")
-#     params: Optional[FunctionArgs] = Field(default=None, description="The parameters for the command. Return None if no command is needed.")
 
 class LLMAgent:
     def __init__(self) -> None:
+        self.functions_dict = {}
+        
         self.client = OpenAI(
             base_url=SETTINGS.get('base_url'),
             api_key=SETTINGS.get('api_key'),  
@@ -28,10 +27,16 @@ class LLMAgent:
             self.function_prompt = f.read()
 
         with open(str(Path(__file__).parent/"function_docs.txt"), 'w') as f:
-            f.write("Available functions:\n\n")
+            f.write("### Available functions:\n\n")
             modules = [importlib.import_module(name) for name in ['tools.files', 'tools.basics', 'runtime.custom_functions']]
             for module in modules:
-                functions = inspect.getmembers(module, predicate=inspect.isfunction)
+                functions = inspect.getmembers(
+                    module, 
+                    predicate=lambda x: inspect.isfunction(x) and not (
+                        x.__name__.startswith('_') or 
+                        x.__name__.startswith('is')
+                    )
+                )
                 for func in functions:
                     signature = inspect.signature(func[1])
                     doc = inspect.getdoc(func[1])
@@ -41,29 +46,63 @@ class LLMAgent:
                         f.write(f"    {repr(doc)}\n\n") 
                     else:
                         f.write("\n")
+                
+                self.functions_dict.update(getattr(module, "functions_dict", {}))
 
         with open(str(Path(__file__).parent/"function_docs.txt"), 'r') as f:
             self.function_docs = f.read()
 
-        full_system_prompt = f"{self.system_prompt}\n\n{self.function_prompt}\n\n{self.function_docs}"
+        self.full_system_prompt = f"{self.system_prompt}\n\n{self.function_prompt}\n\n{self.function_docs}"
         
-        self.history = [{"role": "system", "content": full_system_prompt}]
+        self.history = []
+        self.pausing = False
+        self.execution_settings = {
+            'user_input_during_running': False,
+        }
+
+        with open(str(Path(__file__).parent.parent/"runtime/full_system_prompt.txt"), 'w') as f:
+            f.write(self.full_system_prompt)
+        
         # self.response_format = ResponseFormat
-        
+    
+    def keyboard_listener(self):
+        print("Keyboard listener started. Press \ to pause/resume.")
+        self.pausing = False
+        pressed = False
+        while True:
+            if keyboard.is_pressed('\\') and not pressed:
+                self.pausing = not self.pausing
+                if self.pausing:
+                    print("Pausing...")
+                else:
+                    print("Resuming...")
+
+            else:
+                for i, key in enumerate(self.execution_settings.keys()):
+                    if keyboard.is_pressed(str(i)) and not pressed:
+                        pressed = True
+                        self.execution_settings[key] = not self.execution_settings[key]
+                        if self.execution_settings[key]:
+                            print(f"{key} is now enabled.")
+                        else:
+                            print(f"{key} is now disabled.")
+            
+            time.sleep(0.05)
+
     def get_normal_response(self):
         response=self.client.chat.completions.create(
-            model=SETTINGS.get('model'),  
+            model=SETTINGS.get('model'),
             messages=self.history,
-            temperature=0.6,
+            temperature=SETTINGS.get('temperature', 0.6),
         )
 
         return response.choices[0].message.content
 
-    def get_response(self):
+    def get_response(self, history):
         response = self.client.chat.completions.create(
-            model=SETTINGS.get('model'),  
-            messages=self.history,
-            temperature=0.6,
+            model=SETTINGS.get('model'),
+            messages=[{"role": "system", "content": self.full_system_prompt}] + history,
+            temperature=SETTINGS.get('temperature', 0.6),
             # response_format=self.response_format,
         )
 
@@ -79,13 +118,56 @@ class LLMAgent:
         return {"type": "text", "content": response_content}
 
     def get_prev_output(self):
-        with open(str(Path(__file__).parent/"runtime/output.txt"), 'r') as f:
+        with open(str(Path(__file__).parent.parent/"runtime/output.txt"), 'r') as f:
             content = f.read()
         
-        with open(str(Path(__file__).parent/"runtime/output.txt"), 'w') as f:
+        # Clear the file
+        with open(str(Path(__file__).parent.parent/"runtime/output.txt"), 'w') as f:
             f.write("")
 
-        return content if content else "No previous output."
-        
-    def run(self):
+        return content if content else ""
+
+    def execute_tool(self, call_data):
+        func = self.functions_dict.get(call_data['function'])
+        if func: return func(**call_data['args'])
+
+    def update_system_prompt(self):
         pass
+        
+    def run_once(self, history):
+        response = self.get_response(history)
+        call = response.get('call')
+        if call:
+            output = self.execute_tool(call)
+            with open(str(Path(__file__).parent.parent/"runtime/output.txt"), 'w') as f:
+                f.write(output)
+        return response['content']
+
+    def run(self):
+        t = threading.Thread(target=self.keyboard_listener, daemon=True)
+        t.start()
+        # user should input the goal
+        self.history.append({
+            "role": "user", 
+            "content": input("Input the goal to Agent: ")
+        })
+
+        with open(os.path.join(CUR_DIR, "logs/activity.log"), 'a', encoding='utf-8') as f:
+            f.write("\n")
+            with redirect_stdout(f), redirect_stderr(f):
+                while True:
+                    if not self.pausing:
+                        prev_output = self.get_prev_output()
+                        if prev_output:
+                            self.history.append({
+                                "role": "user", 
+                                "content": f"After the previous run, here is the output: {prev_output}"
+                            })
+                        
+                        print(self.history[-1].get('content'))
+                        response = self.run_once(self.history)
+                        self.history.append({"role": "assistant", "content": response})
+                        print(response)
+
+                    else:
+                        time.sleep(0.05)
