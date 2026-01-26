@@ -8,7 +8,13 @@ import sys
 import inspect
 
 module = sys.modules['runtime.custom_functions']
-functions = inspect.getmembers(module, predicate=lambda x: inspect.isfunction(x) and not x.__name__.startswith('_'))
+functions = inspect.getmembers(
+    module, 
+    predicate=lambda x: inspect.isfunction(x) and not (
+        x.__name__.startswith('_') or 
+        x.__name__.startswith('is')
+    )
+)
 
 functions_dict = {}
 for func in functions:
