@@ -1,4 +1,5 @@
 import sys
+import inspect
 import os
 import ast
 import subprocess
@@ -9,7 +10,7 @@ from config import CUR_DIR
 from tools.files import _resolve_path
 from tools.safety import is_safe_path
 
-CUSTOM_FUNCTIONS_FILE = os.path.join(CUR_DIR, "tools", "custom_functions.py")
+CUSTOM_FUNCTIONS_FILE = os.path.join(CUR_DIR, "runtime", "custom_functions.py")
 
 def add_custom_function(content: str) -> None:
     """
@@ -75,23 +76,24 @@ def delete_custom_function(name: str) -> None:
     except Exception as e:
         print(f"Error deleting function: {e}")
 
-def list_custom_functions() -> list[str]:
+def list_custom_functions() -> str:
     """
     Returns:
-        list[str]: list of custom function names.
+        str: list in string format of custom function names.
     """
     if not os.path.exists(CUSTOM_FUNCTIONS_FILE):
-        return []
+        return "No custom functions found."
         
     try:
         with open(CUSTOM_FUNCTIONS_FILE, "r", encoding="utf-8") as f:
             content = f.read()
             
         tree = ast.parse(content)
-        return [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
+        return "Available custom functions:\n\n" + "\n".join([node.name for node in tree.body if isinstance(node, ast.FunctionDef)])
+
     except Exception as e:
         print(f"Error listing functions: {e}")
-        return []
+        return "Error listing functions."
 
 def list_files_structure(root_path: Optional[str] = "workspace") -> str:
     """
@@ -120,6 +122,7 @@ def list_files_structure(root_path: Optional[str] = "workspace") -> str:
                 structure.append(f"{subindent}{f}")
                 
         return "\n".join(structure)
+
     except Exception as e:
         return f"Error listing structure: {e}"
 
@@ -157,12 +160,12 @@ def search(query: str) -> str:
                 results.append(f"{i}. {title}\n   Link: {link}\n   Snippet: {snippet}\n")
         
         if not results:
-            return "No results found."
+            return "After search, no results found."
             
-        return "\n".join(results)
+        return "After search, here are the results:\n\n" + "\n".join(results)
     
     except Exception as e:
-        return f"Search error: {e}"
+        return f"An error occurred during searching: {e}"
 
 # ==========================================
 
@@ -192,7 +195,7 @@ def run_python(file_path: str) -> str:
         output = f"STDOUT:\n{result.stdout}\n"
         if result.stderr:
             output += f"\nSTDERR:\n{result.stderr}"
-            
+
         return output
         
     except subprocess.TimeoutExpired:
@@ -202,7 +205,19 @@ def run_python(file_path: str) -> str:
 
 def terminate() -> None:
     """
-    Terminate the agent.
+    When the task is completed, call this function to terminate.
     """
     print("Terminating agent...")
     sys.exit(0)
+
+module = sys.modules['tools.basics']
+functions = inspect.getmembers(
+    module, 
+    predicate=lambda x: inspect.isfunction(x) and not (
+        x.__name__.startswith('_') or 
+        x.__name__.startswith('is')
+    )
+)
+functions_dict = {}
+for func in functions:
+    functions_dict[func[0]] = func[1]

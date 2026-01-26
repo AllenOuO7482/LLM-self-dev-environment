@@ -15,8 +15,11 @@ illegal file paths:
 """
 
 import os
+import sys
 import shutil
 from pathlib import Path
+import inspect
+
 from config import CUR_DIR
 from tools.safety import is_safe_path, is_root_path
 
@@ -116,3 +119,16 @@ def delete_folder(file_path: str) -> None:
         return f"Successfully deleted folder '{file_path}'"
     except Exception as e:
         return f"Error deleting folder: {str(e)}"
+
+module = sys.modules['tools.files']
+functions = inspect.getmembers(
+    module, 
+    predicate=lambda x: inspect.isfunction(x) and not (
+        x.__name__.startswith('_') or 
+        x.__name__.startswith('is')
+    )
+)
+
+functions_dict = {}
+for func in functions:
+    functions_dict[func[0]] = func[1]
