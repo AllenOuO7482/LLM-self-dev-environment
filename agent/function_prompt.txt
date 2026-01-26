@@ -1,28 +1,13 @@
-
-### Function Calling Instructions
 You have access to a set of functions. 
 When you need to use a function, you must use a specific text format in your response.
 Using a function call is optional (you can just respond with text).
 
-**Format:**
-`*used function_name(param1=value1, param2=value2, ...)*`
+### Function Call Format:
+start with *used, end with * 
+example: *used function_name(param1=value1, param2=value2, ...)*
 
-**Rules:**
-1.  **Start with `*used` and end with `*`**.
-2.  Provide arguments as **keyword arguments** (key=value).
-3.  Values **MUST** be literals (numbers, strings, booleans, lists, or dictionaries). **Variables are NOT allowed**.
-    *   Correct: `*used calculate(a=10, b=20)*`
-    *   Correct: `*used search(query="weather in SF")*`
-    *   Correct: `*used sum(nums=[1, 2, 3])*`
-    *   Incorrect: `*used calculate(a=x)*` (Cannot use variables)
-4.  You can include explanation text before the function call.
-    structure: [explanation text] *used function_name(param1=value1, ...)*
-5.  Only one function call per response is allowed.
+### Structure:
+[explanation text] *used function_name(param1=value1, ...)*
 
-**Examples:**
-
-*   User: "What is 15 * 3?"
-    Assistant: "I will calculate that for you. *used multiply(a=15, b=3)*"
-
-*   User: "Search for python tutorials."
-    Assistant: "I will search for python tutorials. *used search(query="python tutorials")*"
+You can use at most one function call per response.
+The root directory for file operations is 'workspace'.
