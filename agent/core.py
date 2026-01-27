@@ -4,6 +4,7 @@ import logging
 import importlib
 import inspect
 import keyboard
+import sys
 import threading
 import time
 from contextlib import redirect_stdout, redirect_stderr
@@ -138,7 +139,12 @@ class LLMAgent:
         response = self.get_response(history)
         call = response.get('call')
         if call:
-            output = self.execute_tool(call)
+            try:
+                output = self.execute_tool(call)
+            except SystemExit:
+                print("\n[Agent]: ", response['content'])
+                raise
+
             with open(str(Path(__file__).parent.parent/"runtime/output.txt"), 'w') as f:
                 f.write(output)
         return response['content']
@@ -147,27 +153,47 @@ class LLMAgent:
         t = threading.Thread(target=self.keyboard_listener, daemon=True)
         t.start()
         # user should input the goal
+        goal = input("Input the goal to Agent: ")
         self.history.append({
             "role": "user", 
-            "content": input("Input the goal to Agent: ")
+            "content": goal
         })
-
+        print("\n[User]: ", goal)
+        
         with open(os.path.join(CUR_DIR, "logs/activity.log"), 'a', encoding='utf-8') as f:
-            f.write("\n")
-            with redirect_stdout(f), redirect_stderr(f):
-                while True:
-                    if not self.pausing:
+            f.write(f"\n=========== new session started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} ===========\n")
+            f.write(f"\n[User]: {goal}\n")
+            while True:
+                if not self.pausing:
+                    with redirect_stdout(f), redirect_stderr(f):
                         prev_output = self.get_prev_output()
                         if prev_output:
                             self.history.append({
                                 "role": "user", 
                                 "content": f"After the previous run, here is the output: {prev_output}"
                             })
+
+                            print("\n[User]: ", prev_output)
                         
-                        print(self.history[-1].get('content'))
+                        # If no tool output and last message was assistant, this might be an infinite loop or idle state
+                        if not prev_output and self.history and self.history[-1]['role'] == 'assistant' and self.history[-1]['content'] in ('', '\n') :
+                            if SETTINGS.get('auto_terminate_on_idle', False):
+                                print("\n[System]: Auto-terminating due to idle state.")
+                                break
+                            else:
+                                sys.__stdout__.write("\n[Agent WAITING for input. Type message or Press Enter to continue...]: ")
+                                sys.__stdout__.flush()
+                                user_input = sys.stdin.readline().strip()
+                                
+                                if not user_input:
+                                    user_input = "Please continue."
+
+                                print(f"\n[User Input]: {user_input}")
+                                self.history.append({"role": "user", "content": user_input})
+
                         response = self.run_once(self.history)
                         self.history.append({"role": "assistant", "content": response})
-                        print(response)
+                        print("\n[Agent]: ", response)
 
-                    else:
-                        time.sleep(0.05)
+                else:
+                    time.sleep(0.05)

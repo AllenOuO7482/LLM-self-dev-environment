@@ -7,6 +7,7 @@ CUR_DIR = str(Path(__file__).parent)
 SETTINGS = {
     'base_url': 'http://127.0.0.1:1234/v1',
     'api_key': 'lm-studio',
-    'model': 'gpt-oss-20b',
-    'temperture': 0.6
+    'model': 'google/gemma-3-12b',
+    'temperature': 0.6,
+    'auto_terminate_on_idle': True
 }
