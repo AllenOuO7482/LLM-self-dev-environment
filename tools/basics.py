@@ -115,9 +115,9 @@ def list_files_structure(root_path: Optional[str] = "workspace") -> str:
         structure = []
         for root, dirs, files in os.walk(full_path):
             level = root.replace(full_path, '').count(os.sep)
-            indent = '    ' * level
+            indent = '\t' * level
             structure.append(f"{indent}{os.path.basename(root)}/")
-            subindent = '    ' * (level + 1)
+            subindent = '\t' * (level + 1)
             for f in files:
                 structure.append(f"{subindent}{f}")
                 
@@ -167,6 +167,72 @@ def search(query: str) -> str:
     except Exception as e:
         return f"An error occurred during searching: {e}"
 
+def extract_url(url: str) -> str:
+    """
+    Extract content from a url.
+    Args:
+        url (str): target url.
+    """
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+        }
+        response = requests.get(url, headers=headers, timeout=10)
+        
+        if response.status_code != 200:
+            return f"Error: Failed to fetch URL. Status code: {response.status_code}"
+            
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # Remove unwanted elements
+        for script in soup(["script", "style", "nav", "footer", "header", "noscript", "iframe", "svg", "button", "input", "form"]):
+            script.decompose()
+
+        # Remove elements with specific classes/ids often used for non-content
+        unwanted_classes = ['sidebar', 'menu', 'ads', 'advertisement', 'promo', 'social', 'widget', 'cookie', 'popup', 'modal']
+        for tag in soup.find_all(True):
+            classes = tag.get('class', [])
+            if classes:
+                if any(x in ' '.join(classes).lower() for x in unwanted_classes):
+                    tag.decompose()
+            
+            # Check ID as well
+            tag_id = tag.get('id', '').lower()
+            if any(x in tag_id for x in unwanted_classes):
+                tag.decompose()
+
+        # Extract text with simple formatting
+        lines = []
+        
+        title = soup.title.string if soup.title else 'No Title'
+        lines.append(f"# {title.strip()}\n")
+        
+        # Determine main content area (heuristic)
+        main_content = soup.find('main') or soup.find('article') or soup.find('div', id='content') or soup.find('div', class_='content') or soup.body
+        
+        if not main_content:
+            return "Error: Could not find main content."
+
+        for element in main_content.find_all(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote']):
+            text = element.get_text(strip=True)
+            if not text:
+                continue
+                
+            if element.name.startswith('h'):
+                lines.append(f"\n### {text}\n")
+            elif element.name == 'li':
+                lines.append(f"- {text}")
+            elif element.name == 'blockquote':
+                lines.append(f"> {text}")
+            else:
+                lines.append(text + "\n")
+                
+        content = "\n".join(lines)
+        return f"Content extracted from {url}:\n\n{content[:5000]}..." if len(content) > 5000 else f"Content extracted from {url}:\n\n{content}"
+
+    except Exception as e:
+        return f"Error extracting URL content: {e}"
+        
 # ==========================================
 
 def run_python(file_path: str) -> str:
@@ -205,6 +271,7 @@ def run_python(file_path: str) -> str:
 
 def terminate() -> None:
     """
+    ### IMPORTANT ###
     When the task is completed, call this function to terminate.
     """
     print("Terminating agent...")
