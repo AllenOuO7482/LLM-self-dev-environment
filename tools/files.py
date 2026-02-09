@@ -38,21 +38,25 @@ def _resolve_path(file_path: str) -> str:
     else:
         return os.path.abspath(os.path.join(CUR_DIR, 'workspace', file_path))
 
-def read_file(file_path: str) -> str:
-    full_path = _resolve_path(file_path)
+def read_file(*file_paths: str) -> str:
+    for file_path in file_paths:
+        full_path = _resolve_path(file_path)
+        
+        if not is_safe_path(full_path):
+            return f"Error: Path '{file_path}' is not safe to access."
+        
+        if not os.path.exists(full_path):
+            return f"Error: File '{file_path}' does not exist."
+            
+        if not os.path.isfile(full_path):
+            return f"Error: '{file_path}' is not a file."
     
-    if not is_safe_path(full_path):
-        return f"Error: Path '{file_path}' is not safe to access."
-        
-    if not os.path.exists(full_path):
-        return f"Error: File '{file_path}' does not exist."
-        
-    if not os.path.isfile(full_path):
-        return f"Error: '{file_path}' is not a file."
-        
+    contents = ""
     try:
-        with open(full_path, 'r', encoding='utf-8') as f:
-            return f.read()
+        for file_path in file_paths:
+            with open(_resolve_path(file_path), 'r', encoding='utf-8') as f:
+                contents += f"--- {file_path} ---\n\n{f.read()}\n\n"
+        return contents
     except Exception as e:
         return f"Error reading file: {str(e)}"
 
@@ -72,53 +76,59 @@ def write_file(file_path: str, content: str) -> None:
     except Exception as e:
         return f"Error writing file: {str(e)}"
 
-def delete_file(file_path: str) -> None:
-    full_path = _resolve_path(file_path)
-    
-    if not is_safe_path(full_path):
-        return f"Error: Path '{file_path}' is not safe to delete."
+def delete_file(*file_paths: str) -> None:
+    for file_path in file_paths:
+        full_path = _resolve_path(file_path)
         
-    if not os.path.exists(full_path):
-        return f"Error: File '{file_path}' does not exist."
+        if not is_safe_path(full_path):
+            return f"Error: Path '{file_path}' is not safe to delete."
         
-    if not os.path.isfile(full_path):
-        return f"Error: '{file_path}' is not a file."
+        if not os.path.exists(full_path):
+            return f"Error: File '{file_path}' does not exist."
+            
+        if not os.path.isfile(full_path):
+            return f"Error: '{file_path}' is not a file."
         
     try:
-        os.remove(full_path)
-        return f"Successfully deleted '{file_path}'"
+        for file_path in file_paths:
+            os.remove(_resolve_path(file_path))
+        return f"Successfully deleted '{file_paths}'"
     except Exception as e:
-        return f"Error deleting file: {str(e)}"
+        return f"Error deleting file {file_paths}: {str(e)}"
 
-def create_folder(file_path: str) -> None:
-    full_path = _resolve_path(file_path)
-    
-    if not is_safe_path(full_path):
-        return f"Error: Path '{file_path}' is not safe to access."
+def create_folder(*file_paths: str) -> None:
+    for file_path in file_paths:
+        full_path = _resolve_path(file_path)
+        
+        if not is_safe_path(full_path):
+            return f"Error: Path '{file_path}' is not safe to access."
         
     try:
-        os.makedirs(full_path, exist_ok=True)
-        return f"Successfully created folder '{file_path}'"
+        for file_path in file_paths:
+            os.makedirs(_resolve_path(file_path), exist_ok=True)
+        return f"Successfully created folder '{file_paths}'"
     except Exception as e:
-        return f"Error creating folder: {str(e)}"
+        return f"Error creating folder {file_paths}: {str(e)}"
 
-def delete_folder(file_path: str) -> None:
-    full_path = _resolve_path(file_path)
-    
-    if not is_safe_path(full_path) or is_root_path(full_path):
-        return f"Error: Path '{file_path}' is not safe to delete."
+def delete_folder(*file_paths: str) -> None:
+    for file_path in file_paths:
+        full_path = _resolve_path(file_path)
         
-    if not os.path.exists(full_path):
-        return f"Error: Folder '{file_path}' does not exist."
+        if not is_safe_path(full_path) or is_root_path(full_path):
+            return f"Error: Path '{file_path}' is not safe to delete."
         
-    if not os.path.isdir(full_path):
-        return f"Error: '{file_path}' is not a directory."
+        if not os.path.exists(full_path):
+            return f"Error: Folder '{file_path}' does not exist."
+            
+        if not os.path.isdir(full_path):
+            return f"Error: '{file_path}' is not a directory."
         
     try:
-        shutil.rmtree(full_path)
-        return f"Successfully deleted folder '{file_path}'"
+        for file_path in file_paths:
+            shutil.rmtree(_resolve_path(file_path))
+        return f"Successfully deleted folder '{file_paths}'"
     except Exception as e:
-        return f"Error deleting folder: {str(e)}"
+        return f"Error deleting folder {file_paths}: {str(e)}"
 
 module = sys.modules['tools.files']
 functions = inspect.getmembers(

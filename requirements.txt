@@ -1,0 +1,6 @@
+openai
+keyboard
+requests
+beautifulsoup4
+selenium
+pydantic

@@ -3,7 +3,10 @@ from pathlib import Path
 import logging
 import importlib
 import inspect
-import keyboard
+try:
+    import keyboard
+except ImportError:
+    keyboard = None
 import sys
 import threading
 import time
@@ -34,28 +37,44 @@ class LLMAgent:
         # self.response_format = ResponseFormat
     
     def keyboard_listener(self):
-        print("Keyboard listener started. Press \ to pause/resume.")
-        self.pausing = False
-        pressed = False
-        while True:
-            if keyboard.is_pressed('\\') and not pressed:
-                self.pausing = not self.pausing
-                if self.pausing:
-                    print("Pausing...")
-                else:
-                    print("Resuming...")
+        if keyboard is None:
+            print("Keyboard module not available. Pause/Resume disabled.")
+            return
 
-            else:
-                for i, key in enumerate(self.execution_settings.keys()):
-                    if keyboard.is_pressed(str(i)) and not pressed:
-                        pressed = True
-                        self.execution_settings[key] = not self.execution_settings[key]
-                        if self.execution_settings[key]:
-                            print(f"{key} is now enabled.")
+        try:
+            print("Keyboard listener started. Press \ to pause/resume.")
+            self.pausing = False
+            pressed = False
+            while True:
+                try:
+                    if keyboard.is_pressed('\\') and not pressed:
+                        self.pausing = not self.pausing
+                        if self.pausing:
+                            print("Pausing...")
                         else:
-                            print(f"{key} is now disabled.")
-            
-            time.sleep(0.05)
+                            print("Resuming...")
+
+                    else:
+                        for i, key in enumerate(self.execution_settings.keys()):
+                            if keyboard.is_pressed(str(i)) and not pressed:
+                                pressed = True
+                                self.execution_settings[key] = not self.execution_settings[key]
+                                if self.execution_settings[key]:
+                                    print(f"{key} is now enabled.")
+                                else:
+                                    print(f"{key} is now disabled.")
+                    
+                    time.sleep(0.05)
+                except ImportError:
+                     # This happens if keyboard is imported but underlying libs are missing (e.g. on Linux without X)
+                     print("Keyboard control disabled (ImportError during execution).")
+                     break
+                except Exception:
+                    # Often 'You must be root...'
+                    print("Keyboard control disabled (Permission denied or other error).")
+                    break
+        except Exception as e:
+            print(f"Keyboard listener failed to start: {e}")
 
     def update_system_prompt_and_function_dict(self):
         with open(str(Path(__file__).parent/"system_prompt.txt"), 'r', encoding='utf-8') as f:
@@ -217,6 +236,14 @@ class LLMAgent:
                             print("\n[Agent]: ", end="", flush=True)
                             response = self.run_once(self.history)
                             self.history.append({"role": "assistant", "content": response})
+
+                        # cut the history to make it shorter than a number of tokens
+                        context_length = 0
+                        for i in range(-1, -(len(self.history) + 1), -1):
+                            context_length += len(self.history[i]['content'])
+                            if context_length > SETTINGS['max_history_tokens']:
+                                self.history = self.history[i:]
+                                break
 
                     except Exception as e:
                         print(f"An error occurred: {e}")
