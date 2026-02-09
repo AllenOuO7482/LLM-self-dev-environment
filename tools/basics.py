@@ -6,6 +6,16 @@ import subprocess
 import requests
 from typing import Optional
 from bs4 import BeautifulSoup
+import time
+
+try:
+    from selenium import webdriver
+    from selenium.webdriver.chrome.options import Options
+    use_selenium = True
+except ImportError:
+    # selenium is not installed, use requests instead
+    use_selenium = False
+
 from config import CUR_DIR
 from tools.files import _resolve_path
 from tools.safety import is_safe_path
@@ -173,16 +183,51 @@ def extract_url(url: str) -> str:
     Args:
         url (str): target url.
     """
-    try:
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
-        }
-        response = requests.get(url, headers=headers, timeout=10)
-        
-        if response.status_code != 200:
-            return f"Error: Failed to fetch URL. Status code: {response.status_code}"
+    content_html = None
+    selenium_error = None
+    if use_selenium:
+        options = Options()
+        # "Hide" the window using headless mode
+        options.add_argument("--headless=new") 
+        options.add_argument("--disable-gpu")
+        options.add_argument("--no-sandbox")
+        options.add_argument("--window-size=1920,1080")
+        options.add_argument("--log-level=3")
+    
+        driver = webdriver.Chrome(options=options)
+        try:
+            driver.set_page_load_timeout(30)
+            driver.get(url)
+            # Wait briefly for dynamic content
+            driver.implicitly_wait(2)
+            time.sleep(1) 
+            content_html = driver.page_source
+        finally:
+            driver.quit()
+    
+    # Fallback to requests if Selenium failed
+    if not content_html:
+        try:
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+            }
+            response = requests.get(url, headers=headers, timeout=10)
             
-        soup = BeautifulSoup(response.text, 'html.parser')
+            if response.status_code != 200:
+                msg = f"Error: Failed to fetch URL. Status code: {response.status_code}"
+                if selenium_error:
+                    msg += f"\n(Selenium attempt failed: {selenium_error})"
+                return msg
+                
+            content_html = response.text
+        except Exception as e:
+            msg = f"Error extracting URL content: {e}"
+            if selenium_error:
+                msg += f"\n(Selenium attempt failed: {selenium_error})"
+            return msg
+
+    try:
+        soup = BeautifulSoup(content_html, 'html.parser')
         
         # Remove unwanted elements
         for script in soup(["script", "style", "nav", "footer", "header", "noscript", "iframe", "svg", "button", "input", "form"]):
@@ -191,15 +236,18 @@ def extract_url(url: str) -> str:
         # Remove elements with specific classes/ids often used for non-content
         unwanted_classes = ['sidebar', 'menu', 'ads', 'advertisement', 'promo', 'social', 'widget', 'cookie', 'popup', 'modal']
         for tag in soup.find_all(True):
-            classes = tag.get('class', [])
-            if classes:
-                if any(x in ' '.join(classes).lower() for x in unwanted_classes):
+            try:
+                classes = tag.get('class', [])
+                if classes:
+                    if any(x in ' '.join(classes).lower() for x in unwanted_classes):
+                        tag.decompose()
+                
+                # Check ID as well
+                tag_id = tag.get('id', '').lower()
+                if any(x in tag_id for x in unwanted_classes):
                     tag.decompose()
-            
-            # Check ID as well
-            tag_id = tag.get('id', '').lower()
-            if any(x in tag_id for x in unwanted_classes):
-                tag.decompose()
+            except AttributeError:
+                pass
 
         # Extract text with simple formatting
         lines = []
@@ -231,7 +279,7 @@ def extract_url(url: str) -> str:
         return f"Content extracted from {url}:\n\n{content[:5000]}..." if len(content) > 5000 else f"Content extracted from {url}:\n\n{content}"
 
     except Exception as e:
-        return f"Error extracting URL content: {e}"
+        return f"Error processing URL content: {e}"
         
 # ==========================================
 

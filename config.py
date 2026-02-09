@@ -9,5 +9,6 @@ SETTINGS = {
     'api_key': 'lm-studio',
     'model': 'google/gemma-3-12b',
     'temperature': 0.6,
-    'auto_terminate_on_idle': True
+    'auto_terminate_on_idle': True,
+    'stream_output': True
 }

@@ -7,3 +7,7 @@ runtime/*.txt
 !runtime/.gitkeep
 workspace/*
 !workspace/.gitkeep
+
+test.*
+logs/activity.log
+agent/function_docs.txt

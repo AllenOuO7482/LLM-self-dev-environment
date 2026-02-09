@@ -10,4 +10,4 @@ example: *used function_name(param1=value1, param2=value2, ...)*
 [explanation text] *used function_name(param1=value1, ...)*
 
 You can use at most one function call per response.
-The root directory for file operations is 'workspace'.
+The root directory for file operations is 'workspace'. It is an empty directory.
