@@ -11,3 +11,4 @@ workspace/*
 test.*
 logs/activity.log
 agent/function_docs.txt
+workspace_history/
