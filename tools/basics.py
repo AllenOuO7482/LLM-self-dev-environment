@@ -191,6 +191,7 @@ def extract_url(url: str) -> str:
         options.add_argument("--headless=new") 
         options.add_argument("--disable-gpu")
         options.add_argument("--no-sandbox")
+        options.add_argument("--disable-dev-shm-usage") # to avoid memory leak
         options.add_argument("--window-size=1920,1080")
         options.add_argument("--log-level=3")
     
@@ -283,11 +284,12 @@ def extract_url(url: str) -> str:
         
 # ==========================================
 
-def run_python(file_path: str) -> str:
+def run_python(file_path: str, timeout=30) -> str:
     """
     Run a python file.
     Args:
-        file_path (str): file path.
+        file_path (str)
+        timeout (float): default 30s
     """
     try:
         full_path = _resolve_path(file_path)
@@ -303,7 +305,7 @@ def run_python(file_path: str) -> str:
             [sys.executable, full_path],
             capture_output=True,
             text=True,
-            timeout=30 # 30 seconds timeout
+            timeout=timeout
         )
         
         output = f"STDOUT:\n{result.stdout}\n"
@@ -316,6 +318,33 @@ def run_python(file_path: str) -> str:
         return "Error: Execution timed out."
     except Exception as e:
         return f"Error running python file: {e}"
+
+def run_terminal(command: str, timeout=30) -> str:
+    """
+    Run a terminal command. (e.g. pip install, npm install, etc.)
+    Args:
+        command (str)
+        timeout (float): default 30s
+    """
+    try:
+        result = subprocess.run(
+            command,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=timeout # 30 seconds timeout
+        )
+        
+        output = f"STDOUT:\n{result.stdout}\n"
+        if result.stderr:
+            output += f"\nSTDERR:\n{result.stderr}"
+
+        return output
+        
+    except subprocess.TimeoutExpired:
+        return "Error: Execution timed out."
+    except Exception as e:
+        return f"Error running terminal command: {e}"
 
 def terminate() -> None:
     """
@@ -333,6 +362,7 @@ functions = inspect.getmembers(
         x.__name__.startswith('is')
     )
 )
+
 functions_dict = {}
 for func in functions:
     functions_dict[func[0]] = func[1]

@@ -19,3 +19,11 @@ functions = inspect.getmembers(
 functions_dict = {}
 for func in functions:
     functions_dict[func[0]] = func[1]
+
+def calculate_integral():
+    import sympy
+    from sympy import symbols, integrate
+    x = symbols('x')
+    expression = x**2 * sympy.log(x)
+    integral = integrate(expression, x)
+    return str(integral)

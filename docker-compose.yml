@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  llm-agent:
+    build: .
+    volumes:
+      - ./workspace:/app/workspace
+      - ./logs:/app/logs
+      - ./runtime:/app/runtime
+      # Mount codebase for development, or remove this line to run strictly from the image
+      # - .:/app 
+    environment:
+      - LLM_base_url=http://host.docker.internal:1234/v1
+      - LLM_api_key=lm-studio
+      - LLM_model=google/gemma-3-12b
+      - LLM_temperature=0.6
+      - LLM_auto_terminate=True
+      - LLM_stream_output=True
+      - LLM_max_history_tokens=2048
+    stdin_open: true # docker run -i
+    tty: true # docker run -t
+    # network_mode: "host" # Use host networking if on Linux, but for Windows/Mac use host.docker.internal
