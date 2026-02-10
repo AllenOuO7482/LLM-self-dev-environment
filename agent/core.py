@@ -1,3 +1,4 @@
+import contextlib
 from openai import OpenAI
 from pathlib import Path
 import logging
@@ -25,13 +26,17 @@ class LLMAgent:
         )
 
         self.update_system_prompt_and_function_dict()
+        self.goal = []
         self.history = []
         self.pausing = False
         self.execution_settings = {
             'user_input_during_running': False,
         }
 
-        with open(str(Path(__file__).parent.parent/"runtime/full_system_prompt.txt"), 'w', encoding='utf-8') as f:
+        if not os.path.exists(os.path.join(CUR_DIR, "runtime")):
+            os.makedirs(os.path.join(CUR_DIR, "runtime"), exist_ok=True)
+
+        with open(os.path.join(CUR_DIR, "runtime/full_system_prompt.txt"), 'w', encoding='utf-8') as f:
             f.write(self.full_system_prompt)
         
         # self.response_format = ResponseFormat
@@ -189,7 +194,7 @@ class LLMAgent:
         t.start()
         # user should input the goal
         goal = input("Input the goal to Agent: ")
-        self.history.append({
+        self.goal.append({
             "role": "user", 
             "content": goal
         })
@@ -228,13 +233,13 @@ class LLMAgent:
                                     user_input = sys.stdin.readline().strip()
                                     
                                     if not user_input:
-                                        user_input = "Please continue."
+                                        user_input = "Continue"
 
                                     print(f"\n[User Input]: {user_input}")
                                     self.history.append({"role": "user", "content": user_input})
 
                             print("\n[Agent]: ", end="", flush=True)
-                            response = self.run_once(self.history)
+                            response = self.run_once(self.goal + self.history) # to ensure the goal is always in the history
                             self.history.append({"role": "assistant", "content": response})
 
                         # cut the history to make it shorter than a number of tokens

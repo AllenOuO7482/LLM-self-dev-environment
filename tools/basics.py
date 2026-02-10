@@ -35,9 +35,24 @@ def add_custom_function(content: str) -> None:
         # Validate syntax
         ast.parse(content)
         
-        with open(CUSTOM_FUNCTIONS_FILE, "a", encoding="utf-8") as f:
-            f.write("\n\n" + content + "\n")
+        with open(CUSTOM_FUNCTIONS_FILE, "r", encoding="utf-8") as f:
+            lines = f.readlines()
             
+        insert_pos = -1
+        for i, line in enumerate(lines):
+            if line.strip() == "import sys":
+                if i + 1 < len(lines) and lines[i+1].strip() == "import inspect":
+                    insert_pos = i
+                    break
+        
+        if insert_pos != -1:
+            lines.insert(insert_pos, "\n" + content + "\n")
+            with open(CUSTOM_FUNCTIONS_FILE, "w", encoding="utf-8") as f:
+                f.writelines(lines)
+        else:
+            with open(CUSTOM_FUNCTIONS_FILE, "a", encoding="utf-8") as f:
+                f.write("\n\n" + content + "\n")
+
         print(f"Added custom function to {CUSTOM_FUNCTIONS_FILE}")
     except SyntaxError as e:
         print(f"Error adding function: Syntax Invalid - {e}")
