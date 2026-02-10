@@ -8,7 +8,7 @@ services:
       - ./logs:/app/logs
       - ./runtime:/app/runtime
       # Mount codebase for development, or remove this line to run strictly from the image
-      # - .:/app 
+      - .:/app
     environment:
       - LLM_base_url=http://host.docker.internal:1234/v1
       - LLM_api_key=lm-studio

@@ -299,41 +299,6 @@ def extract_url(url: str) -> str:
         
 # ==========================================
 
-def run_python(file_path: str, timeout=30) -> str:
-    """
-    Run a python file.
-    Args:
-        file_path (str)
-        timeout (float): default 30s
-    """
-    try:
-        full_path = _resolve_path(file_path)
-        
-        if not is_safe_path(full_path):
-            return "Error: Path is not safe to execute."
-            
-        if not os.path.exists(full_path):
-            return "Error: File does not exist."
-            
-        # Run subprocess
-        result = subprocess.run(
-            [sys.executable, full_path],
-            capture_output=True,
-            text=True,
-            timeout=timeout
-        )
-        
-        output = f"STDOUT:\n{result.stdout}\n"
-        if result.stderr:
-            output += f"\nSTDERR:\n{result.stderr}"
-
-        return output
-        
-    except subprocess.TimeoutExpired:
-        return "Error: Execution timed out."
-    except Exception as e:
-        return f"Error running python file: {e}"
-
 def run_terminal(command: str, timeout=30) -> str:
     """
     Run a terminal command. (e.g. pip install, npm install, etc.)

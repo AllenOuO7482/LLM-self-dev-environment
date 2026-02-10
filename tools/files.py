@@ -38,7 +38,10 @@ def _resolve_path(file_path: str) -> str:
     else:
         return os.path.abspath(os.path.join(CUR_DIR, 'workspace', file_path))
 
-def read_file(*file_paths: str) -> str:
+def read_file(file_paths: list[str] | str) -> str:
+    if isinstance(file_paths, str):
+        file_paths = [file_paths]
+        
     for file_path in file_paths:
         full_path = _resolve_path(file_path)
         
@@ -76,7 +79,10 @@ def write_file(file_path: str, content: str) -> None:
     except Exception as e:
         return f"Error writing file: {str(e)}"
 
-def delete_file(*file_paths: str) -> None:
+def delete_file(file_paths: list[str] | str) -> None:
+    if isinstance(file_paths, str):
+        file_paths = [file_paths]
+
     for file_path in file_paths:
         full_path = _resolve_path(file_path)
         
@@ -96,7 +102,10 @@ def delete_file(*file_paths: str) -> None:
     except Exception as e:
         return f"Error deleting file {file_paths}: {str(e)}"
 
-def create_folder(*file_paths: str) -> None:
+def create_folder(file_paths: list[str] | str) -> None:
+    if isinstance(file_paths, str):
+        file_paths = [file_paths]
+
     for file_path in file_paths:
         full_path = _resolve_path(file_path)
         
@@ -110,7 +119,10 @@ def create_folder(*file_paths: str) -> None:
     except Exception as e:
         return f"Error creating folder {file_paths}: {str(e)}"
 
-def delete_folder(*file_paths: str) -> None:
+def delete_folder(file_paths: list[str] | str) -> None:
+    if isinstance(file_paths, str):
+        file_paths = [file_paths]
+
     for file_path in file_paths:
         full_path = _resolve_path(file_path)
         
